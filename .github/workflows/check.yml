@@ -1,0 +1,27 @@
+name: ListenLab
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: if test -f package-lock.json; then npm ci; else npm install; fi
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: listenlab-browser
+          path: |
+            test-results/**/catalog.png
+            test-results/**/grid.png
+            test-results/**/player.png
+            test-results/**/result.png
+          if-no-files-found: ignore

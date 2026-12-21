@@ -1,0 +1,15 @@
+node_modules/
+.svelte-kit/
+.wrangler/
+build/
+.env
+.env.*
+.dev.vars*
+*.log
+.DS_Store
+.listenlab/
+playwright-report/
+test-results/
+
+# Tambahan
+/.pre-sveltekit3-backup.tar.gz

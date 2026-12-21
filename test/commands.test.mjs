@@ -1,0 +1,41 @@
+import {fileURLToPath} from 'node:url';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+test('setup records unique bindings, retries safely, never prints the secret', t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'listenlab-test-'));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  const config=join(cwd,'wrangler.json');
+  copyFileSync(new URL('../wrangler.json',import.meta.url),config);
+  const base=JSON.parse(readFileSync(config));
+  base.d1_databases[0].database_id='00000000-0000-0000-0000-000000000000';
+  writeFileSync(config,JSON.stringify(base));
+  mkdirSync(join(cwd,'node_modules/wrangler/bin'),{recursive:true});
+  writeFileSync(join(cwd,'node_modules/wrangler/bin/wrangler.js'),`
+    const fs=require('node:fs');
+    const args=process.argv.slice(2).join(' ');
+    fs.appendFileSync('actions',args+'\\n');
+    if(args.startsWith('d1 create')) console.log('database_id = "12345678-1234-1234-1234-000000000001"');
+    if(args.startsWith('pages secret put') && fs.readFileSync(0,'utf8').trim().length<32) process.exit(1);
+  `);
+  const run=(...params)=>spawnSync(process.execPath,[fileURLToPath(new URL('../scripts/cloud.mjs',import.meta.url)),...params],{cwd,encoding:'utf8'});
+  assert.notEqual(run('deploy').status,0);
+  const name='listenlab-smoke';
+  const first=run('setup',name);
+  assert.equal(first.status,0,first.stderr);
+  assert.equal(run('setup',name).status,0);
+  assert.notEqual(run('setup','different-project').status,0);
+  const steps=readFileSync(join(cwd,'actions'),'utf8').trim().split('\n');
+  assert.equal(steps.length,4);
+  const result=JSON.parse(readFileSync(config));
+  assert.equal(result.name,name);
+  assert.equal(result.d1_databases[0].database_id,'12345678-1234-1234-1234-000000000001');
+  assert.equal(result.r2_buckets[0].bucket_name,name+'-audio');
+  const secret=readFileSync(join(cwd,'.listenlab/production-secret.txt'),'utf8').trim();
+  assert.ok(secret.length>=32);
+  assert.ok(!JSON.stringify([steps,result,first.stdout,first.stderr]).includes(secret));
+});
