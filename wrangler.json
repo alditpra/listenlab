@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "listenlab-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ec1d82b8-8e4d-417c-9238-6b547b6ecaf3",
       "migrations_dir": "migrations"
     }
   ],
